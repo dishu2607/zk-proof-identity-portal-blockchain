@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blockchain DB Integration</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .lds-dual-ring { display: inline-block; width: 20px; height: 20px; }
+        .lds-dual-ring:after {
+            content: " ";
+            display: block;
+            width: 16px;
+            height: 16px;
+            margin: 2px;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            border-color: #fff transparent #fff transparent;
+            animation: lds-dual-ring 1.2s linear infinite;
+        }
+        @keyframes lds-dual-ring { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 flex items-center justify-center min-h-screen">
+
+<div class="container mx-auto p-8 max-w-2xl">
+    <div class="bg-white rounded-xl shadow-lg p-8">
+        <h1 class="text-3xl font-bold text-center mb-4 text-gray-700">Blockchain & Database Integration</h1>
+        <p class="text-center text-gray-500 mb-8">Store a value in the blockchain and your PostgreSQL database.</p>
+
+        <!-- Input Form -->
+        <div class="mb-8">
+            <form id="storeForm" class="flex flex-col sm:flex-row items-center gap-4">
+                <input type="number" id="valueInput" placeholder="Enter an integer value" class="w-full px-4 py-2 border rounded-md" required>
+                <button type="submit" id="submitBtn" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2 rounded-md flex items-center justify-center gap-2">
+                    <span id="btn-text">Store Value</span>
+                    <div id="loader" class="hidden lds-dual-ring"></div>
+                </button>
+            </form>
+        </div>
+
+        <!-- Display Area -->
+        <div class="bg-gray-50 rounded-lg p-6 space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-lg font-semibold text-gray-600">Current Stored Values</h2>
+                <button id="refreshBtn" class="text-blue-500 hover:text-blue-700 text-sm font-medium">Refresh</button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-white p-4 rounded-md border">
+                    <h3 class="font-medium text-gray-500">From Blockchain:</h3>
+                    <p id="blockchainValue" class="text-2xl font-bold text-blue-600 truncate">-</p>
+                </div>
+                <div class="bg-white p-4 rounded-md border">
+                    <h3 class="font-medium text-gray-500">From Database:</h3>
+                    <p id="dbValue" class="text-2xl font-bold text-green-600 truncate">-</p>
+                </div>
+            </div>
+            <div>
+                <h3 class="font-medium text-gray-500 mt-4">Last Transaction Hash:</h3>
+                <p id="txHash" class="text-sm text-gray-600 bg-gray-200 p-2 rounded break-all">-</p>
+            </div>
+        </div>
+
+        <!-- Message Area -->
+        <div id="messageArea" class="mt-6 text-center text-sm"></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const storeForm = document.getElementById('storeForm');
+    const valueInput = document.getElementById('valueInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const btnText = document.getElementById('btn-text');
+    const loader = document.getElementById('loader');
+    const blockchainValueEl = document.getElementById('blockchainValue');
+    const dbValueEl = document.getElementById('dbValue');
+    const txHashEl = document.getElementById('txHash');
+    const messageArea = document.getElementById('messageArea');
+    const refreshBtn = document.getElementById('refreshBtn');
+
+    const toggleLoading = (isLoading) => {
+        if (isLoading) {
+            submitBtn.disabled = true;
+            btnText.classList.add('hidden');
+            loader.classList.remove('hidden');
+        } else {
+            submitBtn.disabled = false;
+            btnText.classList.remove('hidden');
+            loader.classList.add('hidden');
+        }
+    };
+
+    const showMessage = (message, isError = false) => {
+        messageArea.textContent = message;
+        messageArea.className = `mt-6 text-center text-sm ${isError ? 'text-red-500' : 'text-green-600'}`;
+        setTimeout(() => messageArea.textContent = '', 5000);
+    };
+
+    const fetchLatestValue = async () => {
+        try {
+            const response = await fetch('/get_latest_value');
+            const data = await response.json();
+            if (data.status === 'success') {
+                blockchainValueEl.textContent = data.blockchain_value;
+                dbValueEl.textContent = data.db_value;
+                txHashEl.textContent = data.last_tx_hash || "-";
+            } else {
+                showMessage(data.message, true);
+            }
+        } catch (error) {
+            showMessage('Error fetching latest values.', true);
+        }
+    };
+
+    storeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const value = valueInput.value;
+        if (!value) {
+            showMessage('Please enter a value.', true);
+            return;
+        }
+        toggleLoading(true);
+        showMessage('');
+
+        try {
+            const response = await fetch('/store_value', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ value })
+            });
+            const result = await response.json();
+            if (result.status === 'success') {
+                showMessage(`Value stored successfully! TX: ${result.tx_hash.substring(0,10)}...`);
+                valueInput.value = '';
+                await fetchLatestValue();
+            } else {
+                showMessage(result.message || 'An unknown error occurred.', true);
+            }
+        } catch (error) {
+            showMessage('An error occurred while sending the request.', true);
+        } finally {
+            toggleLoading(false);
+        }
+    });
+
+    refreshBtn.addEventListener('click', fetchLatestValue);
+
+    // Initial fetch
+    fetchLatestValue();
+});
+</script>
+
+</body>
+</html>

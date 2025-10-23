@@ -1,0 +1,19 @@
+# Python virtual environment
+venv/
+__pycache__/
+
+# Python bytecode
+*.pyc
+
+# Node modules
+node_modules/
+
+# Truffle build artifacts
+build/
+
+# VSCode settings
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db

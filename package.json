@@ -1,0 +1,12 @@
+{
+  "name": "blockchain-db-project",
+  "version": "1.0.0",
+  "description": "Project to integrate blockchain with a database",
+  "main": "truffle-config.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "@truffle/hdwallet-provider": "^2.1.15"
+  }
+}
